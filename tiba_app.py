@@ -1,386 +1,320 @@
-# snph_smd_app.py
 import streamlit as st
-from supabase import create_client
-import pandas as pd
-from datetime import datetime
+import streamlit.components.v1 as components
 
-# ---------------------------------------------
-# SUPABASE CONFIG
-# ---------------------------------------------
-SUPABASE_URL = "https://pnpjfaalcvetdjbcuadj.supabase.co"
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBucGpmYWFsY3ZldGRqYmN1YWRqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMyMjM5NTYsImV4cCI6MjA3ODc5OTk1Nn0.5AmOhm_ATsZTX1Vkg5_XHKEytVVpBsGCfATM4dqWlOo"
+# 1. Config ya Streamlit iwe Wide na kuanza bila sidebar ya Streamlit
+st.set_page_config(page_title="CCM Dashboard", layout="wide", initial_sidebar_state="collapsed")
 
-supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-
-# ---------------------------------------------
-# DEGREE PROGRAMMES (unique, alphabetically sorted)
-# ---------------------------------------------
-DEGREE_PROGRAMMES = [
-    "BSN",
-    "CNDBP",
-    "CNDBSN",
-    "DMLS",
-    "DNS",
-    "DP",
-    "DPMSCPH",
-    "HIS",
-    "MD",
-    "MMEDINTMED",
-    "MMEDMICRO",
-    "MMEDOBGY",
-    "MMEDPAEDCH",
-    "MMEDPSYCH",
-    "MMEDSURGERY",
-    "MPPS",
-    "MSCPHEPIDEMIOLOGY",
-    "MSCPHNUTRITION",
-]
-
-# ---------------------------------------------
-# DB helper functions (tiba_users / tiba_students)
-# ---------------------------------------------
-def login(username: str, password: str):
-    try:
-        res = (
-            supabase.table("tiba_users")
-            .select("*")
-            .eq("username", username)
-            .eq("password_hash", password)
-            .limit(1)
-            .execute()
-        )
-        if res.data and len(res.data) > 0:
-            return res.data[0]
-        return None
-    except Exception as e:
-        print("Login error:", e)
-        return None
-
-
-def insert_student(data: dict):
-    try:
-        return supabase.table("tiba_students").insert(data).execute()
-    except Exception as e:
-        print("Insert student error:", e)
-        raise
-
-
-def get_students() -> pd.DataFrame:
-    try:
-        res = supabase.table("tiba_students").select("*").order("id", desc=True).execute()
-        rows = res.data or []
-        return pd.DataFrame(rows)
-    except Exception as e:
-        print("Get students error:", e)
-        return pd.DataFrame([])
-
-
-def update_student(student_id, updates: dict):
-    try:
-        return supabase.table("tiba_students").update(updates).eq("id", student_id).execute()
-    except Exception as e:
-        print("Update error:", e)
-        return None
-
-
-def delete_student(student_id):
-    try:
-        return supabase.table("tiba_students").delete().eq("id", student_id).execute()
-    except Exception as e:
-        print("Delete error:", e)
-        return None
-
-
-# ---------------------------------------------
-# STREAMLIT CONFIG & THEME
-# ---------------------------------------------
-st.set_page_config(page_title="SNPH & SMD Registration System", layout="wide")
-
-st.markdown(
-    """
+# 2. CSS ya Streamlit kufanya iframe iwe Full Screen na kuficha UI za Streamlit
+st.markdown("""
     <style>
-      .stApp { background-color: black !important; }
-      h1, h2, h3, h4 { color: #ffea00 !important; }
-      label, .stTextInput label, .stSelectbox label { color: white !important; font-weight: 600; }
-      /* Inputs: white background, black text */
-      .stTextInput>div>div>input, .stNumberInput>div>div>input, .stSelectbox>div>div {
-        background-color: white !important;
-        color: black !important;
-        border: 2px solid #ffea00 !important;
-        border-radius: 6px;
-      }
-      /* Buttons */
-      div.stButton>button {
-        background-color: #ffea00 !important;
-        color: black !important;
-        font-weight: bold;
-        border-radius: 8px;
-      }
-      /* Row separators (narrow yellow line) */
-      .snph-row-sep { border-bottom:1px solid #ffdf5a; padding:6px 0; color: white; }
-      .snph-header-sep { border-bottom:2px solid #ffdf5a; padding-bottom:6px; font-weight:700; color:#ffea00 }
-      .snph-card { background:#111; padding:12px; border:2px solid #ffea00; border-radius:8px; margin-top:8px; }
+        header {visibility: hidden;}
+        footer {visibility: hidden;}
+        #root > div:nth-child(1) > div > div > div > div > section > div {padding: 0;}
+        .block-container {
+            padding-top: 0rem;
+            padding-bottom: 0rem;
+            padding-left: 0rem;
+            padding-right: 0rem;
+        }
+        iframe {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            border: none;
+        }
     </style>
-    """,
-    unsafe_allow_html=True,
-)
+""", unsafe_allow_html=True)
 
-# ---------------------------------------------
-# AUTHENTICATION (login)
-# ---------------------------------------------
-if "user" not in st.session_state:
-    st.session_state.user = None
+# 3. Kodi yako kamili ya HTML na marekebisho ya rangi ya maandishi (Placeholder Color)
+html_code = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dashboard ya Wanachama | CCM Sexy Version</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 
-if not st.session_state.user:
-    st.markdown("<h1 style='text-align:center;color:#ffea00;'>SNPH & SMD Registration System</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='text-align:center;color:white;font-size:18px;'>Please login to continue</p>", unsafe_allow_html=True)
+<style>
+:root {
+    --ccm-green: #014f2b;
+    --ccm-light-green: #00a859;
+    --ccm-yellow: #ffee32;
+    --ccm-dark: #002f18;
+    --card-shadow: 0 10px 20px rgba(0,0,0,0.5);
+    --transition-speed: 0.35s;
+}
 
-    c1, c2, c3 = st.columns([1, 2, 1])
-    with c2:
-        username = st.text_input("Username", key="login_username")
-        password = st.text_input("Password", type="password", key="login_password")
-        if st.button("Login", key="login_btn"):
-            user = login(username.strip(), password)
-            if user:
-                st.session_state.user = user
-                st.success("Login success!")
-                st.session_state.students_cache = None
-                st.rerun()
-            else:
-                st.error("Wrong username or password")
-    st.stop()
+body {
+    margin:0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(160deg, #014f2b, #00a859, #002f18);
+    background-size: 400% 400%;
+    animation: gradientBG 15s ease infinite;
+    color:white;
+    min-height: 100vh; 
+}
 
-# ---------------------------------------------
-# MAIN UI AFTER LOGIN
-# ---------------------------------------------
-st.markdown("<h1 style='color:#ffea00;text-align:center;'>SNPH & SMD Student Registration</h1>", unsafe_allow_html=True)
+@keyframes gradientBG {
+    0%{background-position:0% 50%}
+    50%{background-position:100% 50%}
+    100%{background-position:0% 50%}
+}
 
-tab_register, tab_records = st.tabs(["➕ Register Student", "📋 Student Records"])
+*{box-sizing:border-box;}
+.sidebar {
+    width:250px;
+    background:rgba(1,79,43,0.95);
+    position:fixed;
+    height:100%;
+    padding-top:20px;
+    left:-250px;
+    transition:left var(--transition-speed) ease;
+    z-index:1000;
+    box-shadow:0 4px 15px rgba(0,0,0,0.5);
+}
+.sidebar.show{left:0;}
+.sidebar-header{color:var(--ccm-yellow); text-align:center; font-size:1.6em; margin-bottom:30px;}
+.sidebar nav button{
+    background:none; border:none; color:white; padding:15px 20px;
+    width:100%; text-align:left; font-size:17px; cursor:pointer;
+    display:flex; align-items:center; gap:15px; transition: all var(--transition-speed);
+}
+.sidebar nav button:hover{ background: var(--ccm-yellow); color: var(--ccm-dark); font-weight:bold;}
 
-# ---------------------------------------------
-# TAB: Register Student
-# ---------------------------------------------
-with tab_register:
-    st.markdown("<h3 style='color:#ffea00;'>Register Student</h3>", unsafe_allow_html=True)
+.topbar{
+    width:100%; position:fixed; top:0; left:0; z-index:999;
+    display:flex; justify-content:space-between; align-items:center;
+    background:rgba(0,0,0,0.35); padding:10px 20px; box-shadow:0 4px 10px rgba(0,0,0,0.5);
+}
+.menu-icon{font-size:26px; cursor:pointer;}
+.user-info{ display:flex; align-items:center; gap:10px; font-weight:bold; cursor:pointer;}
+.user-info i{font-size:36px; color:var(--ccm-yellow);}
 
-    # unique keys to avoid duplicate-widget-id errors
-    name = st.text_input("Full Name", key="reg_full_name")
-    course = st.selectbox("Degree Programme", [""] + DEGREE_PROGRAMMES, key="reg_course")
-    years = st.number_input("Years of Study", min_value=1, max_value=6, value=3, key="reg_years")
-    block = st.text_input("Block", key="reg_block")
+.main{
+    margin-left:0; padding:80px 40px 40px 40px;
+    transition: margin-left var(--transition-speed);
+    overflow-y:auto; height:100vh;
+}
+.main.shift{margin-left:250px;}
 
-    electronic_card = st.text_input("Electronic Card Number (optional)", key="reg_electronic")
-    gamba_card = st.text_input("Gamba Card Number (optional)", key="reg_gamba")
+.section-header{ font-size:2em; margin-bottom:20px; border-bottom:2px solid var(--ccm-yellow); padding-bottom:10px; }
 
-    gender = st.selectbox("Gender", ["", "Male", "Female"], key="reg_gender")
-    room = st.text_input("Room Number", key="reg_room")
-    phone = st.text_input("Phone Number", key="reg_phone")
+#summary-cards{ display:flex; flex-wrap:wrap; gap:20px; margin-bottom:30px; }
+.card{
+    background:rgba(0,0,0,0.25); border:2px solid var(--ccm-yellow);
+    border-radius:15px; padding:20px; flex: 0 0 250px; height:140px; 
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; box-shadow:var(--card-shadow); transition:all var(--transition-speed);
+    backdrop-filter: blur(5px);
+}
+.card:hover{ transform:translateY(-8px); background:rgba(1,79,43,0.85); }
+.card h2{font-size:3em;margin:0;color:var(--ccm-yellow);}
 
-    if st.button("Register Student", key="register_btn"):
-        if not name.strip() or not course or not gender:
-            st.error("Please fill required fields: Full Name, Degree Programme, Gender.")
-        else:
-            payload = {
-                "full_name": name.strip(),
-                "course": course,
-                "years_of_study": int(years),
-                "block": block.strip() if block else None,
-                # store optional as None if empty
-                "electronic_card": electronic_card.strip() if electronic_card else None,
-                "gamba_card": gamba_card.strip() if gamba_card else None,
-                "gender": gender,
-                "room": room.strip() if room else None,
-                "phone_number": phone.strip() if phone else None,
-                "created_at": datetime.utcnow().isoformat()
-            }
-            try:
-                insert_student(payload)
-                st.success("Student registered successfully!")
-                st.session_state.students_cache = None
-                st.rerun()
-            except Exception as e:
-                st.error("Failed to register student. Check server logs.")
-                print("Insert error:", e)
+.form-section{
+    background: rgba(0,0,0,0.25); padding:30px; border-radius:15px;
+    border:2px solid var(--ccm-yellow); max-width:900px; margin:0 auto;
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;
+    backdrop-filter: blur(5px);
+}
+.input-container{position:relative;}
+.input-container input, .input-container select{
+    width:100%; padding:15px 45px 15px 15px; border:2px solid var(--ccm-yellow);
+    border-radius:8px; background:rgba(255,255,255,0.05); color:white; font-size:16px;
+}
 
-# ---------------------------------------------
-# TAB: Student Records (search, pagination, download, edit, delete)
-# ---------------------------------------------
-with tab_records:
-    st.markdown("<h3 style='color:#ffea00;'>Registered Students</h3>", unsafe_allow_html=True)
+/* HII SEHEMU INAFANYA PLACEHOLDERS KUWA MEUPE */
+.input-container input::placeholder {
+    color: white !important;
+    opacity: 1; /* Inahakikisha rangi haijififishi */
+}
 
-    # Fetch and cache students dataframe
-    if "students_cache" not in st.session_state or st.session_state.students_cache is None:
-        df = get_students()
-        st.session_state.students_cache = df
-    else:
-        df = st.session_state.students_cache
+.input-container i{position:absolute; top:50%; transform:translateY(-50%); right:15px; color:var(--ccm-yellow);}
 
-    # if empty show message and metrics zero
-    if df is None or df.empty:
-        st.info("No students registered yet.")
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Total Students", 0)
-        c2.metric("Male", 0)
-        c3.metric("Female", 0)
-        st.markdown("**Year breakdown:** Year1: 0 | Year2: 0 | Year3: 0 | Year4: 0 | Year5: 0")
-    else:
-        # ensure columns exist
-        df_columns = set(df.columns)
+button.submit-btn{
+    grid-column: 1 / -1; background: var(--ccm-yellow); color: var(--ccm-dark);
+    border:none; padding:15px; border-radius:8px; cursor:pointer; font-weight:bold; font-size:1.1em;
+}
 
-        # counts
-        total = len(df)
-        male = int((df["gender"].astype(str).str.lower() == "male").sum()) if "gender" in df_columns else 0
-        female = int((df["gender"].astype(str).str.lower() == "female").sum()) if "gender" in df_columns else 0
+.table-container{ overflow-x:auto; margin-top:20px; border:2px solid var(--ccm-yellow); border-radius:8px; }
+table{ width:100%; border-collapse:collapse; min-width:1500px; }
+th,td{ padding:12px; text-align:left; border-bottom:1px solid rgba(255,255,255,0.2); white-space: nowrap; }
+th{ background:linear-gradient(90deg,var(--ccm-green),var(--ccm-light-green)); color:var(--ccm-yellow); }
 
-        # year breakdown
-        years_counts = {}
-        for y in range(1, 6):
-            if "years_of_study" in df_columns:
-                years_counts[y] = int((df["years_of_study"] == y).sum())
-            else:
-                years_counts[y] = 0
+.tab{display:none;}
+#dashboard-tab{display:block;}
+</style>
+</head>
+<body>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">Mfumo wa Wanachama</div>
+    <nav>
+        <button onclick="showTab('dashboard')"><i class="fas fa-chart-line"></i> Dashboard</button>
+        <button onclick="showTab('register')"><i class="fas fa-user-plus"></i> Sajili Mwanachama</button>
+        <button onclick="showTab('records')"><i class="fas fa-table"></i> Kumbukumbu</button>
+    </nav>
+</aside>
 
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Total Students", total)
-        c2.metric("Male", male)
-        c3.metric("Female", female)
+<header class="topbar">
+    <i class="fas fa-bars menu-icon" onclick="toggleSidebar()"></i>
+    <div class="user-info">
+        <i class="fas fa-user-circle"></i> <span id="username-display">Jina La Kiongozi</span>
+    </div>
+</header>
 
-        st.markdown("**Year breakdown:** " + " | ".join([f"Year{y}: {years_counts[y]}" for y in range(1, 6)]))
+<main class="main" id="main-content">
+    <section id="dashboard-tab" class="tab">
+        <h1 class="section-header">Dashboard ya Wanachama</h1>
+        <div id="summary-cards">
+            <div class="card"><h2 id="count-total">0</h2><p>Jumla ya Wanachama</p></div>
+            <div class="card"><h2 id="count-male">0</h2><p>Wanaume</p></div>
+            <div class="card"><h2 id="count-female">0</h2><p>Wanawake</p></div>
+        </div>
+        <div style="max-width:350px; border:2px solid var(--ccm-yellow); border-radius:8px;">
+            <table id="year-summary-table" style="min-width:100%">
+                <thead style="background:var(--ccm-dark)"><tr><th>Mwaka</th><th>Idadi</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
 
-        # Search
-        search = st.text_input("Search by name / course / phone", key="search_box")
-        filtered = df.copy()
-        if search and search.strip():
-            q = search.strip().lower()
-            filtered = filtered[filtered.apply(lambda r: (
-                q in str(r.get("full_name", "")).lower() or
-                q in str(r.get("course", "")).lower() or
-                q in str(r.get("phone_number", "")).lower()
-            ), axis=1)]
+    <section id="register-tab" class="tab">
+        <h1 class="section-header">Sajili Mwanachama Mpya</h1>
+        <form class="form-section" id="register-form" onsubmit="return false;">
+            <div class="input-container"><input type="text" id="member-name" placeholder="Jina Kamili" required><i class="fas fa-user"></i></div>
+            <div class="input-container"><input type="text" id="member-id" placeholder="Namba ya Uanachama" required><i class="fas fa-id-card"></i></div>
+            <div class="input-container"><input type="email" id="member-email" placeholder="Barua Pepe" required><i class="fas fa-envelope"></i></div>
+            <div class="input-container"><input type="text" id="member-phone" placeholder="Namba ya Simu" required><i class="fas fa-phone"></i></div>
+            <div class="input-container">
+                <select id="member-gender" required>
+                    <option value="" disabled selected>Chagua Jinsia</option>
+                    <option value="Me">Me</option><option value="Ke">Ke</option>
+                </select><i class="fas fa-venus-mars"></i>
+            </div>
+            <div class="input-container">
+                <select id="member-year" required>
+                    <option value="" disabled selected>Mwaka wa Masomo</option>
+                    <option value="1">Mwaka wa 1</option><option value="2">Mwaka wa 2</option><option value="3">Mwaka wa 3</option><option value="4">Mwaka wa 4</option><option value="5">Mwaka wa 5</option>
+                </select><i class="fas fa-calendar-alt"></i>
+            </div>
+            <div class="input-container"><input type="text" id="member-block" placeholder="Block Namba" required><i class="fas fa-building"></i></div>
+            <div class="input-container"><input type="text" id="member-room" placeholder="Room Namba" required><i class="fas fa-door-open"></i></div>
+            <div class="input-container"><input type="text" id="member-card-no" placeholder="Card Namba" required><i class="fas fa-credit-card"></i></div>
+            <div class="input-container">
+                <select id="member-branch" required onchange="updatePrograms()">
+                    <option value="" disabled selected>Chagua Tawi</option>
+                    <option value="cive">cive</option><option value="chss">chss</option><option value="ids and ci">ids and ci</option><option value="cobe & sols">cobe & sols</option><option value="cnms">cnms</option><option value="coed">coed</option><option value="tiba">tiba</option>
+                </select><i class="fas fa-leaf"></i>
+            </div>
+            <div class="input-container" style="grid-column: 1 / -1;">
+                <select id="member-program" required><option value="" disabled selected>Chagua Degree Programme</option></select>
+                <i class="fas fa-graduation-cap"></i>
+            </div>
+            <button type="button" id="submit-btn" class="submit-btn" onclick="registerMember()">Sajili Mwanachama</button>
+        </form>
+    </section>
 
-        # Pagination controls
-        rows_per_page = st.selectbox("Rows per page", [5, 10, 15, 25], index=1, key="rows_per_page_snph")
-        total_pages = max(1, (len(filtered) + rows_per_page - 1) // rows_per_page)
-        page = st.number_input("Page", min_value=1, max_value=total_pages, value=1, step=1, key="page_num_snph")
-        start = (page - 1) * rows_per_page
-        end = start + rows_per_page
-        page_df = filtered.iloc[start:end]
+    <section id="records-tab" class="tab">
+        <h1 class="section-header">Kumbukumbu</h1>
+        <div class="table-container">
+            <table id="members-table">
+                <thead><tr><th>Jina</th><th>Email</th><th>Simu</th><th>ID</th><th>Jinsia</th><th>Mwaka</th><th>Block</th><th>Room</th><th>Card</th><th>Tawi</th><th>Program</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+</main>
 
-        # Download CSV - arrange columns
-        preferred_order = [
-            "id", "full_name", "course", "years_of_study", "block",
-            "electronic_card", "gamba_card", "gender", "room", "phone_number", "created_at"
-        ]
-        cols = [c for c in preferred_order if c in df.columns] + [c for c in df.columns if c not in preferred_order]
-        csv_df = df[cols] if not df.empty else df
-        ts = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-        filename = f"snph_students_export_{ts}.csv"
-        csv_bytes = csv_df.to_csv(index=False).encode("utf-8")
-        st.download_button("Download CSV", data=csv_bytes, file_name=filename, mime="text/csv", key="download_snph")
+<script>
+const SUPABASE_URL = "https://pnpjfaalcvetdjbcuadj.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBucGpmYWFsY3ZldGRqYmN1YWRqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMyMjM5NTYsImV4cCI6MjA3ODc5OTk1Nn0.5AmOhm_ATsZTX1Vkg5_XHKEytVVpBsGCfATM4dqWlOo";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        st.write("")  # spacer
+const programmesByBranch = {
+    "cive": ["CSDFE","BIS","MSCISA","MTA","IS","SE","CNISE","MSCIT","TE","CS","DCEBE","IDIT","CE","ITBA","DET","DIPCSDF","MSCCS","DICT","MSCTE","PGDIT"],
+    "cobe & sols": ["MSCAC$FIN","BBA","BAEC","MBAFT","BCOMIB","BCOMPLM","BAES","BCOMMKT","BCOMAS","BCOMIM","BAEEP","MAEC","BCOMTHM","BECOMRM","BAEST","BECOMENTR","MBAEVENING"],
+    "coed": ["EDU General","Special Needs","Early Childhood"],
+    "cnms": ["EDU","ACTUARIAL","BIOLOGY","CHEM","AAQ","STAT","MSCANALLY","MATH","PHY","BB","DFS","MATH$STAT","MSCBDC","DFMNC","APHY","MSCPHY","MSCSTAT","MSCMATH"],
+    "chss": ["General Arts","Language Studies","History"],
+    "ids and ci": ["IDS General Programme","CI Studies"],
+    "tiba": ["MD","Nursing","Pharmacy"]
+};
 
-        # Header row
-        header_cols = st.columns([3, 2, 1, 1, 2, 2, 1, 1, 2, 2, 1])
-        headers = ["Full Name", "Course", "Years", "Block", "Electronic Card", "Gamba Card", "Gender", "Room", "Phone", "Registered At", "Actions"]
-        for col_obj, h in zip(header_cols, headers):
-            col_obj.markdown(f"<div class='snph-header-sep'>{h}</div>", unsafe_allow_html=True)
+let members = [];
 
-        # Rows loop - using page_df
-        for _, r in page_df.reset_index(drop=True).iterrows():
-            # safe getters
-            student_id = r.get("id", "")
-            full_name = r.get("full_name", "")
-            course = r.get("course", "")
-            years_val = r.get("years_of_study", "")
-            block = r.get("block", "")
-            elec = r.get("electronic_card", "") if "electronic_card" in r.index else ""
-            gamba = r.get("gamba_card", "") if "gamba_card" in r.index else ""
-            gender = r.get("gender", "")
-            room = r.get("room", "")
-            phone = r.get("phone_number", "")
-            created_at = r.get("created_at", "")
+function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('show'); document.getElementById('main-content').classList.toggle('shift'); }
+function showTab(tab){
+    document.querySelectorAll('.tab').forEach(t=>t.style.display='none');
+    document.getElementById(tab+'-tab').style.display='block';
+    if(tab==='dashboard') updateDashboard();
+    if(tab==='records') updateMembersTable();
+}
 
-            row_cols = st.columns([3, 2, 1, 1, 2, 2, 1, 1, 2, 2, 1])
+function updatePrograms() {
+    const branch = document.getElementById('member-branch').value;
+    const programSelect = document.getElementById('member-program');
+    programSelect.innerHTML = '<option value="" disabled selected>Chagua Degree Programme</option>';
+    if(programmesByBranch[branch]) {
+        programmesByBranch[branch].forEach(p => {
+            let opt = document.createElement('option'); opt.value = p; opt.textContent = p; programSelect.appendChild(opt);
+        });
+    }
+}
 
-            row_cols[0].markdown(f"<div class='snph-row-sep'>{full_name}</div>", unsafe_allow_html=True)
-            row_cols[1].markdown(f"<div class='snph-row-sep'>{course}</div>", unsafe_allow_html=True)
-            row_cols[2].markdown(f"<div class='snph-row-sep'>{years_val}</div>", unsafe_allow_html=True)
-            row_cols[3].markdown(f"<div class='snph-row-sep'>{block}</div>", unsafe_allow_html=True)
-            row_cols[4].markdown(f"<div class='snph-row-sep'>{elec}</div>", unsafe_allow_html=True)
-            row_cols[5].markdown(f"<div class='snph-row-sep'>{gamba}</div>", unsafe_allow_html=True)
-            row_cols[6].markdown(f"<div class='snph-row-sep'>{gender}</div>", unsafe_allow_html=True)
-            row_cols[7].markdown(f"<div class='snph-row-sep'>{room}</div>", unsafe_allow_html=True)
-            row_cols[8].markdown(f"<div class='snph-row-sep'>{phone}</div>", unsafe_allow_html=True)
-            row_cols[9].markdown(f"<div class='snph-row-sep'>{created_at}</div>", unsafe_allow_html=True)
+async function loadMembersFromDB(){
+    const { data, error } = await sb.from('members').select('*').order('created_at', { ascending: false });
+    if (!error) { members = data; updateDashboard(); updateMembersTable(); }
+}
 
-            # Actions stacked nicely
-            with row_cols[10]:
-                if st.button("✏ Edit", key=f"edit_{student_id}"):
-                    st.session_state.edit_id = student_id
-                if st.button("🗑 Delete", key=f"del_{student_id}"):
-                    delete_student(student_id)
-                    st.success("Student deleted.")
-                    st.session_state.students_cache = None
-                    st.rerun()
+async function registerMember(){
+    const idVal = document.getElementById('member-id').value.trim();
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true;
 
-            # Edit panel inline (unique widget keys)
-            if "edit_id" in st.session_state and st.session_state.edit_id == student_id:
-                st.markdown("<div class='snph-card'>", unsafe_allow_html=True)
-                st.markdown(f"<h4 style='color:#ffea00'>Edit: {full_name}</h4>", unsafe_allow_html=True)
+    const { data: existing } = await sb.from('members').select('admission_number').eq('admission_number', idVal).maybeSingle();
+    if (existing) { alert("mwanachama amekwisha sajiliwa"); btn.disabled = false; return; }
 
-                new_name = st.text_input("Full Name", value=full_name, key=f"name_{student_id}")
-                new_course = st.selectbox(
-                    "Degree Programme",
-                    [""] + DEGREE_PROGRAMMES,
-                    index=(([""] + DEGREE_PROGRAMMES).index(course) if course in DEGREE_PROGRAMMES else 0),
-                    key=f"course_{student_id}"
-                )
-                new_years = st.number_input(
-                    "Years", min_value=1, max_value=6,
-                    value=int(years_val) if (str(years_val).isdigit()) else 3,
-                    key=f"years_{student_id}"
-                )
-                new_block = st.text_input("Block", value=block, key=f"block_{student_id}")
-                new_elec = st.text_input("Electronic Card Number (optional)", value=elec, key=f"elec_{student_id}")
-                new_gamba = st.text_input("Gamba Card Number (optional)", value=gamba, key=f"gamba_{student_id}")
-                new_gender = st.selectbox(
-                    "Gender", ["", "Male", "Female"],
-                    index=(["", "Male", "Female"].index(gender) if gender in ["Male", "Female"] else 0),
-                    key=f"gender_{student_id}"
-                )
-                new_room = st.text_input("Room Number", value=room, key=f"room_{student_id}")
-                new_phone = st.text_input("Phone Number", value=phone, key=f"phone_{student_id}")
+    const payload = {
+        full_name: document.getElementById('member-name').value,
+        admission_number: idVal,
+        email: document.getElementById('member-email').value,
+        phone: document.getElementById('member-phone').value,
+        gender: document.getElementById('member-gender').value,
+        study_year: parseInt(document.getElementById('member-year').value),
+        block: document.getElementById('member-block').value,
+        room: document.getElementById('member-room').value,
+        card_number: document.getElementById('member-card-no').value,
+        branch: document.getElementById('member-branch').value,
+        degree_program: document.getElementById('member-program').value
+    };
 
-                s1, s2 = st.columns(2)
-                if s1.button("Save Changes", key=f"save_{student_id}"):
-                    updates = {
-                        "full_name": new_name.strip(),
-                        "course": new_course,
-                        "years_of_study": int(new_years),
-                        "block": new_block.strip() if new_block else None,
-                        "electronic_card": new_elec.strip() if new_elec else None,
-                        "gamba_card": new_gamba.strip() if new_gamba else None,
-                        "gender": new_gender,
-                        "room": new_room.strip() if new_room else None,
-                        "phone_number": new_phone.strip() if new_phone else None,
-                    }
-                    update_student(student_id, updates)
-                    st.success("Updated successfully.")
-                    st.session_state.edit_id = None
-                    st.session_state.students_cache = None
-                    st.rerun()
-                if s2.button("Cancel", key=f"cancel_{student_id}"):
-                    st.session_state.edit_id = None
-                    st.rerun()
+    const { error } = await sb.from('members').insert([payload]);
+    if (!error) { alert('Mwanachama amesajiliwa!'); document.getElementById('register-form').reset(); loadMembersFromDB(); }
+    btn.disabled = false;
+}
 
-                st.markdown("</div>", unsafe_allow_html=True)
+function updateMembersTable(){
+    const tbody = document.querySelector('#members-table tbody');
+    tbody.innerHTML = members.map(m => `<tr><td>${m.full_name}</td><td>${m.email}</td><td>${m.phone}</td><td>${m.admission_number}</td><td>${m.gender}</td><td>${m.study_year}</td><td>${m.block}</td><td>${m.room}</td><td>${m.card_number}</td><td>${m.branch}</td><td>${m.degree_program}</td></tr>`).join('');
+}
 
-# ---------------------------------------------
-# Logout (global)
-# ---------------------------------------------
-if st.button("Logout", key="logout_btn"):
-    st.session_state.user = None
-    st.session_state.students_cache = None
-    st.session_state.edit_id = None
-    st.rerun()
+function updateDashboard(){
+    document.getElementById('count-total').textContent = members.length;
+    document.getElementById('count-male').textContent = members.filter(m=>m.gender==='Me').length;
+    document.getElementById('count-female').textContent = members.filter(m=>m.gender==='Ke').length;
+    const yBody = document.querySelector('#year-summary-table tbody');
+    yBody.innerHTML = '';
+    for(let i=1; i<=5; i++) {
+        const count = members.filter(m => m.study_year == i).length;
+        yBody.innerHTML += `<tr><td>Mwaka wa ${i}</td><td>${count}</td></tr>`;
+    }
+}
+loadMembersFromDB();
+</script>
+</body>
+</html>
+"""
+
+components.html(html_code, height=1200, scrolling=True)
